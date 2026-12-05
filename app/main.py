@@ -395,6 +395,20 @@ async def root() -> dict:
     }
 
 
+@app.get("/universe-info", tags=["Sistem"], summary="Takip evreni sayisi ve checksum")
+@limiter.exempt
+async def universe_info() -> dict:
+    """API anahtari gerektirmeyen, sembol isimlerini aciklamayan evren dogrulamasi."""
+    symbols = sorted(set(sym.default_watchlist()))
+    digest = hashlib.sha256(",".join(symbols).encode("utf-8")).hexdigest()
+    return {
+        "count": len(symbols),
+        "unique_count": len(symbols),
+        "sha256": digest,
+        "version": __version__,
+    }
+
+
 @app.get("/health", tags=["Sistem"], summary="Liveness — surec ayakta mi")
 @limiter.exempt
 async def health() -> dict:
