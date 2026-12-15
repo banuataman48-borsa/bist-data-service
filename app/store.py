@@ -61,12 +61,12 @@ def _real_data_age_seconds(
     provider yeni cache yazsa bile 15 dk gecikmis fiyat /ready tarafinda taze
     gorunebiliyordu. Bar gunu eskimisse `bar_time` da stale kabul edilir.
     """
-    use_bar_time = q.stale or stale_bar
-    reference = (
-        (q.exchange_time or q.bar_time or q.updated_at)
-        if use_bar_time
-        else (q.exchange_time or q.updated_at)
-    )
+    if stale_bar and q.bar_time is not None:
+        reference = q.bar_time
+    elif q.stale:
+        reference = q.exchange_time or q.bar_time or q.updated_at
+    else:
+        reference = q.exchange_time or q.updated_at
     if reference is None:
         return None
     return (now - reference).total_seconds()
