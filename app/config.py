@@ -368,10 +368,10 @@ class Settings:
     )
 
     # --- Bayatlik (staleness) ---
-    # Yahoo BIST akisi yaklasik 15 dk gecikmeli. Esik, kabul edilen 900 sn gecikmeyle
-    # hizali olmali; daha kisa varsayilan, saglikli gecikmeli fiyatlari bayat gosterirdi.
+    # Yahoo BIST akisi nominal olarak yaklasik 15 dk gecikmeli. 18 dk ust sinir,
+    # kisa servis/aktarim dalgalanmalarina tampon birakir; daha eski veri bayat sayilir.
     # Market kapaliyken veri degisemeyecegi icin seans disinda bayatlik uygulanmaz.
-    staleness_seconds: float = field(default_factory=lambda: _get_float("STALENESS_SECONDS", 900.0))
+    staleness_seconds: float = field(default_factory=lambda: _get_float("STALENESS_SECONDS", 1080.0))
     # Taze sembol orani bu yuzdenin altina duserse bayat sayilir. En-eski-sembol
     # yerine kapsama bakilir: tek guncellenemeyen sembol (askidaki hisse,
     # watchlist-disi tek sorgu) tum servisi kalici NOT READY yapamasin.
