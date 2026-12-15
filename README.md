@@ -164,7 +164,7 @@ saatler önceki bir bar saniyelere küçültülüp operatörü yanıltmaz.
 > `GUARD_OPEN_GRACE_SECONDS`'i içinde `/ready` **200** döner (servis hazır,
 > veri henüz gecikmeli — beklenen); pencere dolduktan sonra hâlâ düşük
 > `fresh_ratio` varsa bu gerçek bir sorundur → **503**. (Bu iki tolerans
-> eskiden ayrı ayardaydı — `is_stale()` `STALENESS_SECONDS`, vars. 900 sn —
+> eskiden ayrı ayardaydı — `is_stale()` `STALENESS_SECONDS`, vars. 300 sn —
 > ve veri gecikmesinden [900 sn] kısa olduğu için **her işlem günü** açılıştan
 > ~5-16 dk sonrası `/ready` 503 + critical alarm üretiyordu; bu bir
 > **regresyondu**, artık düzeltildi.)
@@ -864,7 +864,7 @@ sembolleri `{symbol, reason}` biçiminde listeler (`reason`: `invalid_format` |
 `negative_cache` | `fetch_failed`); yalnız karşılanamayan sembol varsa bulunur,
 sonraki update olaylarında taşınmaz (bkz. [SSE bölümü](#-sse--canlı-akış)).
 
-> **Gecikme & seans:** Veri **~15 dk gecikmelidir** (`delayed: true`). BIST seansı
+> **Gecikme & seans:** Veri nominal olarak **~15 dk gecikmelidir** (`delayed: true`); fiyatların 18 dk'yı aşması bayat sayılır. BIST seansı
 > **10:00–18:15** (Europe/Istanbul, UTC+3). Piyasa kapalıyken (`market_state: "CLOSED"`)
 > değerler **son kapanışı** yansıtır ve bu durumda **bayatlamaz** (`is_stale: false`) —
 > yani kapalı piyasada eski görünen `exchange_time` normaldir.
@@ -989,7 +989,7 @@ Ayrıntılar için [CONTRIBUTING.md](CONTRIBUTING.md).
 | `SANITY_ESCAPE_PERSIST_ROUNDS` | `3` | Tek intraday kaynaklı dünyada sanity-kilidini kırmanın TEK yolu: aynı kaynak aynı aykırı fiyatı bu kadar ardışık TURDA tekrarlarsa kabul edilir (0=kapalı) |
 | `SANITY_ESCAPE_PERSIST_TOLERANCE_PCT` | `1.0` | Israr teyidinde "aynı fiyat" sayılması için ardışık turlar arası izin verilen sapma (%) |
 | `UPDATE_INTERVAL` | `60` | Güncelleme aralığı (sn) |
-| `STALENESS_SECONDS` | `900` | Yaklaşık 15 dk gecikmeli Yahoo BIST verisi için bayatlık eşiği (`/quote`, `/ready`) |
+| `STALENESS_SECONDS` | `1080` | Nominal ~15 dk gecikmeli Yahoo BIST verisi için 18 dk üst bayatlık eşiği (`/quote`, `/ready`) |
 | `RATE_LIMIT` | `120/minute` | IP başına limit |
 | `MAX_SYMBOLS_PER_REQUEST` | `2000` | `/quotes`, `/validate` ve `/stream` (`symbols=` filtreli) için tek istekteki sembol sayısı üst sınırı — `symbols=` verilmeden tüm-liste `/stream` bu tavana tabi değildir |
 | `CORS_ORIGINS` | *(boş)* | Güvenli varsayılan: same-origin only. Panel/dashboard nginx reverse-proxy ile aynı-origin gittiği için etkilenmez; cross-origin bir tarayıcı istemciniz varsa açıkça set edin |
