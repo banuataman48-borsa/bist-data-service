@@ -67,6 +67,7 @@ async def test_fresh_ratio_rejects_previous_day_bar_with_recent_cache_time(monke
             symbol="THYAO",
             price=1.0,
             updated_at=now,
+            exchange_time=now,  # cache/quote saati yeni olsa da bar gunu eski
             bar_time=yesterday_session,
             stale=False,
         )
