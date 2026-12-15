@@ -22,6 +22,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from . import metrics
 from .config import settings
+from .market import is_stale_bar
 from .models import HistoryResponse, Quote
 
 logger = logging.getLogger(__name__)
@@ -50,20 +51,22 @@ def _mask_redis_url(url: str) -> str:
         return "***"
 
 
-def _real_data_age_seconds(q: Quote, now: datetime) -> float | None:
-    """HIGH-1 (kardes bulgu): `stale=True` isaretli bir quote'ta `updated_at`
-    cache YAZIM anini gosterir (GERCEK veri yasini degil) -- fail-open (bkz.
-    aggregator.end_cycle) veya baska bir mekanizma boyle bir quote'u bilerek
-    stale isaretleyip yine de commit ettiginde, yalniz `updated_at`'e bakan
-    bir yas hesabi cache-yazimiyla SIFIRLANIR; bu, `bist_oldest_quote_age_seconds`
-    metrigini ve ona bakan `/ready`'nin `oldest_quote_age_seconds` alanini
-    yaniltir (fresh_ratio()/is_stale() icin zaten kapatilan ayni korlugun
-    farkli bir alandan sizmasi). `stale=True` quote'larda yas GERCEK veri
-    zamanindan (`exchange_time or bar_time or updated_at` onceligiyle)
-    hesaplanir; digerleri (fresh quote'larda ikisi zaten yakinsar) mevcut
-    davranisla `updated_at`'ten hesaplanmaya devam eder. `oldest_update_age()`
-    ve `fresh_ratio()` (dolayisiyla /ready + metrik) AYNI sozlesmeyi paylasir."""
-    reference = (q.exchange_time or q.bar_time or q.updated_at) if q.stale else q.updated_at
+def _real_data_age_seconds(
+    q: Quote, now: datetime, *, stale_bar: bool = False
+) -> float | None:
+    """Gercek piyasa zamanini kullan; cache yazim ani gecikmeyi gizlememeli.
+
+    API quote yaniti `exchange_time` varsa veri yasini bundan hesaplar. Store
+    daha once stale=False quote'larda yalniz `updated_at` kullandigindan,
+    provider yeni cache yazsa bile 15 dk gecikmis fiyat /ready tarafinda taze
+    gorunebiliyordu. Bar gunu eskimisse `bar_time` da stale kabul edilir.
+    """
+    use_bar_time = q.stale or stale_bar
+    reference = (
+        (q.exchange_time or q.bar_time or q.updated_at)
+        if use_bar_time
+        else (q.exchange_time or q.updated_at)
+    )
     if reference is None:
         return None
     return (now - reference).total_seconds()
@@ -139,7 +142,8 @@ class Store(ABC):
         now = _now()
         ages: list[float] = []
         for q in data.values():
-            age = _real_data_age_seconds(q, now)
+            stale_bar = is_stale_bar(q.bar_time or q.exchange_time, now)
+            age = _real_data_age_seconds(q, now, stale_bar=stale_bar)
             if age is not None:
                 ages.append(age)
         return max(ages) if ages else None
@@ -163,12 +167,13 @@ class Store(ABC):
         fresh = 0
         oldest: float | None = None
         for q in data.values():
-            age = _real_data_age_seconds(q, now)
+            stale_bar = is_stale_bar(q.bar_time or q.exchange_time, now)
+            age = _real_data_age_seconds(q, now, stale_bar=stale_bar)
             if age is None:
                 continue
             if oldest is None or age > oldest:
                 oldest = age
-            if q.stale:
+            if q.stale or stale_bar:
                 continue
             if age <= settings.staleness_seconds:
                 fresh += 1
