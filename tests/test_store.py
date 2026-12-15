@@ -27,10 +27,10 @@ async def test_staleness():
 
 
 async def test_fresh_ratio_uses_exchange_time_not_recent_cache_write(monkeypatch, override_settings):
-    """Cache 15 sn once guncellense de borsadan gelen damga 932 sn ise taze sayilmaz."""
+    """Cache 15 sn once guncellense de 932 sn piyasa yasiyla quote yasi dogru raporlanir."""
     from datetime import UTC, datetime, timedelta
 
-    override_settings(staleness_seconds=900.0)
+    override_settings(staleness_seconds=1080.0)
     store = MemoryStore()
     await store.connect()
     now = datetime(2026, 12, 15, 10, 56, tzinfo=UTC)
@@ -46,9 +46,35 @@ async def test_fresh_ratio_uses_exchange_time_not_recent_cache_write(monkeypatch
         )
     })
 
-    assert await store.fresh_ratio() == 0.0
+    assert await store.fresh_ratio() == 1.0  # 15 dk 32 sn; 18 dk sinirinin altinda
     age = await store.oldest_update_age()
     assert age is not None and 931 <= age <= 933
+
+
+
+async def test_fresh_ratio_rejects_quote_past_eighteen_minutes(monkeypatch, override_settings):
+    """18 dk 1 sn'lik fiyat taze cache yazimiyla gizlenemez."""
+    from datetime import UTC, datetime, timedelta
+
+    override_settings(staleness_seconds=1080.0)
+    store = MemoryStore()
+    await store.connect()
+    now = datetime(2026, 12, 15, 10, 56, tzinfo=UTC)
+    exchange_time = now - timedelta(seconds=1081)
+    monkeypatch.setattr("app.store._now", lambda: now)
+    await store.set_quotes({
+        "THYAO": Quote(
+            symbol="THYAO",
+            price=1.0,
+            updated_at=now,
+            exchange_time=exchange_time,
+            stale=False,
+        )
+    })
+
+    assert await store.fresh_ratio() == 0.0
+    age = await store.oldest_update_age()
+    assert age is not None and 1080 <= age <= 1082
 
 
 async def test_fresh_ratio_rejects_previous_day_bar_with_recent_cache_time(monkeypatch, override_settings):
