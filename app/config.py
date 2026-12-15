@@ -17,6 +17,11 @@ def _get_float(name: str, default: float) -> float:
         return default
 
 
+def _get_float_minimum(name: str, default: float, minimum: float) -> float:
+    """Read a float env value but do not allow it below a safety floor."""
+    return max(minimum, _get_float(name, default))
+
+
 def _get_int(name: str, default: int) -> int:
     try:
         return int(os.environ.get(name, default))
@@ -369,9 +374,9 @@ class Settings:
 
     # --- Bayatlik (staleness) ---
     # Yahoo BIST akisi nominal olarak yaklasik 15 dk gecikmeli. 18 dk ust sinir,
-    # kisa servis/aktarim dalgalanmalarina tampon birakir; daha eski veri bayat sayilir.
+    # onceki Render env degerleri 900 sn olsa bile altina inemez; daha eski veri bayat sayilir.
     # Market kapaliyken veri degisemeyecegi icin seans disinda bayatlik uygulanmaz.
-    staleness_seconds: float = field(default_factory=lambda: _get_float("STALENESS_SECONDS", 1080.0))
+    staleness_seconds: float = field(default_factory=lambda: _get_float_minimum("STALENESS_SECONDS", 1080.0, 1080.0))
     # Taze sembol orani bu yuzdenin altina duserse bayat sayilir. En-eski-sembol
     # yerine kapsama bakilir: tek guncellenemeyen sembol (askidaki hisse,
     # watchlist-disi tek sorgu) tum servisi kalici NOT READY yapamasin.
