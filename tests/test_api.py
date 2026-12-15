@@ -717,19 +717,19 @@ def test_quote_reports_stale_when_open_and_old(monkeypatch, override_settings):
         assert body["data_age_seconds"] > 900
 
 
-def test_quote_accepts_delayed_bist_price_within_fifteen_minutes(monkeypatch, override_settings):
-    """Yahoo BIST verisi ~15 dk gecikmeli: 14 dk'lik veri kabul edilmeli."""
+def test_quote_accepts_delayed_bist_price_within_seventeen_minutes(monkeypatch, override_settings):
+    """Yahoo BIST nominal ~15 dk gecikmeli: 17 dk veri operasyon tamponunda kabul edilir."""
     from datetime import UTC, datetime, timedelta
 
     from app.models import Quote
     from app.store import get_store
 
-    override_settings(staleness_seconds=900)
+    override_settings(staleness_seconds=1080)
     monkeypatch.setattr("app.main.market_state", lambda: "OPEN")
     monkeypatch.setattr("app.main.is_stale_bar", lambda bar_or_exchange_time, now: False)
     store = get_store()
     now = datetime.now(UTC)
-    quote_time = now - timedelta(seconds=840)
+    quote_time = now - timedelta(seconds=1020)
     store._quotes = {
         "THYAO": Quote(
             symbol="THYAO", price=100.0, exchange_time=quote_time,
@@ -740,22 +740,22 @@ def test_quote_accepts_delayed_bist_price_within_fifteen_minutes(monkeypatch, ov
     with TestClient(app) as c:
         body = c.get("/quote/THYAO").json()
         assert body["stale"] is False
-        assert 839 <= body["data_age_seconds"] <= 841
+        assert 1019 <= body["data_age_seconds"] <= 1021
 
 
-def test_quote_marks_data_older_than_fifteen_minutes_stale(monkeypatch, override_settings):
-    """15 dk sınırı aşıldığında quote stale olmalı; pencere sınırsız değildir."""
+def test_quote_marks_data_older_than_eighteen_minutes_stale(monkeypatch, override_settings):
+    """18 dk üst sınırı aşıldığında quote stale olmalı; pencere sınırsız değildir."""
     from datetime import UTC, datetime, timedelta
 
     from app.models import Quote
     from app.store import get_store
 
-    override_settings(staleness_seconds=900)
+    override_settings(staleness_seconds=1080)
     monkeypatch.setattr("app.main.market_state", lambda: "OPEN")
     monkeypatch.setattr("app.main.is_stale_bar", lambda bar_or_exchange_time, now: False)
     store = get_store()
     now = datetime.now(UTC)
-    quote_time = now - timedelta(seconds=901)
+    quote_time = now - timedelta(seconds=1081)
     store._quotes = {
         "THYAO": Quote(
             symbol="THYAO", price=100.0, exchange_time=quote_time,
@@ -766,7 +766,7 @@ def test_quote_marks_data_older_than_fifteen_minutes_stale(monkeypatch, override
     with TestClient(app) as c:
         body = c.get("/quote/THYAO").json()
         assert body["stale"] is True
-        assert body["data_age_seconds"] >= 901
+        assert body["data_age_seconds"] >= 1081
 
 
 def test_quote_not_stale_when_market_closed_even_if_old(monkeypatch, override_settings):
