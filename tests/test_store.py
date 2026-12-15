@@ -26,6 +26,57 @@ async def test_staleness():
     assert await store.is_stale() is False
 
 
+async def test_fresh_ratio_uses_exchange_time_not_recent_cache_write(monkeypatch, override_settings):
+    """Cache 15 sn once guncellense de borsadan gelen damga 932 sn ise taze sayilmaz."""
+    from datetime import UTC, datetime, timedelta
+
+    override_settings(staleness_seconds=900.0)
+    store = MemoryStore()
+    await store.connect()
+    now = datetime(2026, 12, 15, 10, 56, tzinfo=UTC)
+    exchange_time = now - timedelta(seconds=932)
+    monkeypatch.setattr("app.store._now", lambda: now)
+    await store.set_quotes({
+        "THYAO": Quote(
+            symbol="THYAO",
+            price=1.0,
+            updated_at=now,
+            exchange_time=exchange_time,
+            stale=False,
+        )
+    })
+
+    assert await store.fresh_ratio() == 0.0
+    age = await store.oldest_update_age()
+    assert age is not None and 931 <= age <= 933
+
+
+async def test_fresh_ratio_rejects_previous_day_bar_with_recent_cache_time(monkeypatch, override_settings):
+    """Dunku bar cache'e simdi yazilsa bile /ready onu taze saymamali."""
+    from datetime import UTC, datetime
+
+    override_settings(staleness_seconds=900.0)
+    store = MemoryStore()
+    await store.connect()
+    now = datetime(2026, 7, 6, 9, 0, tzinfo=UTC)  # Pazartesi 12:00 Istanbul
+    yesterday_session = datetime(2026, 7, 3, 15, 15, tzinfo=UTC)  # Cuma kapanisindan
+    monkeypatch.setattr("app.store._now", lambda: now)
+    monkeypatch.setattr("app.market.is_market_open", lambda current=None: True)
+    await store.set_quotes({
+        "THYAO": Quote(
+            symbol="THYAO",
+            price=1.0,
+            updated_at=now,
+            bar_time=yesterday_session,
+            stale=False,
+        )
+    })
+
+    assert await store.fresh_ratio() == 0.0
+    age = await store.oldest_update_age()
+    assert age is not None and age > 3600 * 24
+
+
 async def test_stale_market_closed_never_stale(monkeypatch):
     """Market kapaliyken eski veri bayat SAYILMAZ (hafta sonu /ready 503 bugu)."""
     from datetime import UTC, datetime, timedelta
