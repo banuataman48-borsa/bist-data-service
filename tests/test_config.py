@@ -24,6 +24,20 @@ def test_get_list(monkeypatch):
     assert _get_list("YOK_LIST", ["x"]) == ["x"]
 
 
+def test_staleness_seconds_floor_overrides_legacy_fifteen_minute_env(monkeypatch):
+    from app.config import Settings
+
+    monkeypatch.setenv("STALENESS_SECONDS", "900")
+    assert Settings().staleness_seconds == 1080.0
+
+
+def test_staleness_seconds_allows_a_higher_operator_value(monkeypatch):
+    from app.config import Settings
+
+    monkeypatch.setenv("STALENESS_SECONDS", "1200")
+    assert Settings().staleness_seconds == 1200.0
+
+
 def test_get_int(monkeypatch):
     monkeypatch.setenv("N", "42")
     assert _get_int("N", 0) == 42
