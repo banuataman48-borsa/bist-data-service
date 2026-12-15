@@ -368,9 +368,10 @@ class Settings:
     )
 
     # --- Bayatlik (staleness) ---
-    # MARKET ACIKKEN onbellek bu sureden uzun guncellenmezse /ready fail eder ve
-    # is_stale=true olur. Market kapaliyken veri degisemeyecegi icin bayatlamaz.
-    staleness_seconds: float = field(default_factory=lambda: _get_float("STALENESS_SECONDS", 300.0))
+    # Yahoo BIST akisi yaklasik 15 dk gecikmeli. Esik, kabul edilen 900 sn gecikmeyle
+    # hizali olmali; daha kisa varsayilan, saglikli gecikmeli fiyatlari bayat gosterirdi.
+    # Market kapaliyken veri degisemeyecegi icin seans disinda bayatlik uygulanmaz.
+    staleness_seconds: float = field(default_factory=lambda: _get_float("STALENESS_SECONDS", 900.0))
     # Taze sembol orani bu yuzdenin altina duserse bayat sayilir. En-eski-sembol
     # yerine kapsama bakilir: tek guncellenemeyen sembol (askidaki hisse,
     # watchlist-disi tek sorgu) tum servisi kalici NOT READY yapamasin.
